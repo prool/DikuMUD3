@@ -21,6 +21,7 @@ add_executable(vme_unit_tests
         html_attr_tests.cpp
         html_link_tests.cpp
         json_helper_tests.cpp
+        old_texts_tests.cpp
         pc_data_tests.cpp
         pcsave_tests.cpp
         sessionlog_tests.cpp
@@ -77,6 +78,15 @@ add_test(NAME vmc_unit_tests
         COMMAND vmc_unit_tests --log_level=all
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/vme/bin
         )
+
+# vmc refuses a reset door with a direction no room has (the reset stopped the server). -s: a
+# syntax check, nothing written. Passes only on vmc's message, not on any failure.
+add_test(NAME vmc_refuses_bad_door
+        COMMAND ${CMAKE_SOURCE_DIR}/vme/bin/vmc -s -d ${CMAKE_SOURCE_DIR}/vme/etc/ -I${CMAKE_SOURCE_DIR}/vme/include/
+                ${CMAKE_SOURCE_DIR}/unit_tests/vmc_zones/bad_door.zon
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/unit_tests/vmc_zones
+        )
+set_tests_properties(vmc_refuses_bad_door PROPERTIES PASS_REGULAR_EXPRESSION "door direction index 12")
 
 ############################### PP #######################################
 add_executable(pp_unit_tests
