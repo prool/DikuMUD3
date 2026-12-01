@@ -1,0 +1,27 @@
+/*
+ * vmc must refuse this (see the vmc checks in unit_tests/CMakeLists.txt): $= is gone, == does
+ * the same.
+ */
+#include <macros.h>
+
+%zone string_comp
+   lifespan 20
+   reset RESET_ANYHOW
+   creators {"papi"}
+   title "A vmc check"
+
+%dil
+
+dilbegin check();
+var
+   i : integer;
+   s : string;
+code
+{
+   if (s $= "x")
+      i := 1;
+   quit;
+}
+dilend
+
+%end

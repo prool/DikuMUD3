@@ -1710,6 +1710,7 @@ field   : idx
         $$.typ = DilVarType_e::DILV_INT;
         $$.dsl = DSL_LFT;
         $$.num = DILF_SPL;
+        FREEEXP($2);
     }
     | DILSF_FUN /* .hasfunc */
     {
@@ -1976,6 +1977,7 @@ field   : idx
         $$.typ = DilVarType_e::DILV_INT;
         $$.dsl = DSL_LFT;
         $$.num = DILF_SPL_L;
+        FREEEXP($2);
     }
     | DILSF_SPL_C idx /* spell_costs */
     {
@@ -1985,6 +1987,7 @@ field   : idx
         $$.typ = DilVarType_e::DILV_INT;
         $$.dsl = DSL_DYN;
         $$.num = DILF_SPL_C;
+        FREEEXP($2);
     }
     | DILSF_SKL_L idx /* .skill_levels */
     {
@@ -2283,13 +2286,13 @@ field   : idx
 /*                        DIL comparisons                          */
 /* ************************************************************* */
 
-scmp      : DILTO_SEQ
+scmp      : DILTO_SEQ /* $=: refused, see the dilsexp rule */
     {
         $$ = DILE_SE;
     }
     ;
 
-pcmp      : DILTO_PEQ
+pcmp      : DILTO_PEQ /* #=: refused, see the dilsexp rule */
     {
         $$ = DILE_PE;
     }
@@ -2576,71 +2579,17 @@ dilcmp  : dilsexp
     }
     | dilsexp pcmp dilsexp
     {
+        // #= compared units, extras and lists by address, which == does the same way (DILE_PE),
+        // and strings by address, which no zone did (2026-11-30). Refused with a pointer.
         INITEXP($$);
-        $$.boolean = 1;
-        switch ($1.typ)
-        {
-            case DilVarType_e::DILV_NULL:
-            case DilVarType_e::DILV_UP:
-            case DilVarType_e::DILV_SP:
-            case DilVarType_e::DILV_EDP:
-            case DilVarType_e::DILV_ILP:
-            case DilVarType_e::DILV_SLP:
-            {
-                if (($1.typ != $3.typ)
-                    && ($1.typ != DilVarType_e::DILV_NULL)
-                    && ($3.typ != DilVarType_e::DILV_NULL))
-                {
-                    dilfatal("Argument of pointer compare not of same type.");
-                }
-                else
-                {
-                    make_code(&($1));
-                    make_code(&($3));
-                    add_code(&($$), &($1));
-                    add_code(&($$), &($3));
-                    add_ubit8(&($$), $2); /* compare funct */
-                    $$.dsl = DSL_DYN;
-                    $$.typ = DilVarType_e::DILV_INT;
-                }
-            }
-            break;
-
-            default:
-            {
-                dilfatal("Arg 1 of pointer comp. not a pointer");
-            }
-            break;
-        }
-        FREEEXP($1);
-        FREEEXP($3);
+        dilfatal("#= is gone: use == (on units, extras and lists it is the same compare)");
     }
     | dilsexp scmp dilsexp
     {
+        // $= was the old string comparison; == on two strings compiles to the same (DILE_SE), so
+        // it is gone (2026-11-30). Refused with a pointer rather than a bare syntax error.
         INITEXP($$);
-        $$.boolean = 1;
-        if ($1.typ != DilVarType_e::DILV_SP)
-        {
-            dilfatal("Arg 1 of string comp. not a string");
-        }
-        else if ($1.typ != DilVarType_e::DILV_SP)
-        {
-            dilfatal("Arg 2 of string comp. not a string");
-        }
-        else
-        {
-            /* Strings are not _yet_ static */
-            /* String compare not _yet_ static */
-            make_code(&($1));
-            make_code(&($3));
-            add_code(&($$), &($1));
-            add_code(&($$), &($3));
-            add_ubit8(&($$), $2); /* compare funct */
-            $$.dsl = DSL_DYN;
-            $$.typ = DilVarType_e::DILV_INT;
-        }
-        FREEEXP($1);
-        FREEEXP($3);
+        dilfatal("$= is gone: use == (on two strings it compares them the same way, ignoring case)");
     }
     ;
 
@@ -2741,7 +2690,7 @@ dilsexp : dilterm
         {
             /* Type is INT + INT */
             $$.typ = DilVarType_e::DILV_INT;
-            if (!($1.dsl + $3.typ))
+            if (!($1.dsl + $3.dsl))
             {
                 $$.num = $1.num + $3.num;
                 $$.dsl = DSL_STA;
@@ -2890,7 +2839,11 @@ dilterm : dilfactor
             if (!($1.dsl + $3.dsl))
             {
                 $$.dsl = DSL_STA;
-                $$.num = $1.num / $3.num;
+                if ($3.num == 0)
+                {
+                    dilfatal("division by zero");
+                }
+                $$.num = $1.num / $3.num; // dilfatal exits on 0
             }
             else
             {
@@ -2951,7 +2904,11 @@ dilterm : dilfactor
             if (!($1.dsl + $3.dsl))
             {
                 $$.dsl = DSL_STA;
-                $$.num = $1.num % $3.num;
+                if ($3.num == 0)
+                {
+                    dilfatal("remainder by zero");
+                }
+                $$.num = $1.num % $3.num; // dilfatal exits on 0
             }
             else
             {
@@ -3121,9 +3078,6 @@ dilfactor   : '(' dilexp ')'
 /* ************************************************************* */
 
 dilfun  :  funcall
-    {
-        $1 = $$;
-    }
     | DILSE_ATOI '(' dilexp ')'
     {
         INITEXP($$);
@@ -5769,7 +5723,7 @@ dilproc : corefuncall
         }
         else if ($5.typ != DilVarType_e::DILV_SP)
         {
-            dilfatal("Arg 2 of 'set_password' not an integer");
+            dilfatal("Arg 2 of 'set_password' not a string");
         }
         else
         {
@@ -5797,7 +5751,7 @@ dilproc : corefuncall
     {
         if ($3.typ != DilVarType_e::DILV_ZP)
         {
-            dilfatal("Arg 1 of 'resetzone' not a zone pointer");
+            dilfatal("Arg 1 of 'zonereset' not a zone pointer");
         }
         else
         {
@@ -6362,7 +6316,7 @@ dilproc : corefuncall
         }
         if ($5.typ != DilVarType_e::DILV_INT)
         {
-            dilfatal("Arg 1 of 'gamestate' not an integer");
+            dilfatal("Arg 2 of 'gamestate' not an integer");
         }
         else
         {
