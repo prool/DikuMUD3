@@ -240,7 +240,7 @@ void dmc_set_shield(unit_data *shield)
     craftsmanship = OBJ_VALUE(shield, 1);
     magic_bonus = OBJ_VALUE(shield, 2);
 
-    if (!is_in(category, SHIELD_SMALL, SHIELD_LARGE))
+    if (!is_in(category, SHIELD_SMALL, SHIELD_TOWER))
     {
         dmc_error(TRUE, "Illegal shield category in '%s'.", UNIT_IDENT(shield));
         UOBJ(shield)->setObjectItemType(ITEM_TRASH);
@@ -272,7 +272,7 @@ void set_points(unit_data *u)
     int spoints = 0;
     int apoints = 0;
 
-    if (!is_in(CHAR_ATTACK_TYPE(u), WPN_FIST, WPN_CRUSH))
+    if (!is_in(CHAR_ATTACK_TYPE(u), WPN_FIST, WPN_CRUSH_HUGE))
     {
         dmc_error(TRUE, "Illegal hand attack type %d.", CHAR_ATTACK_TYPE(u));
         UCHAR(u)->setAttackType(WPN_FIST);
@@ -912,7 +912,7 @@ void check_namelist(unit_data *unit, cNamelist *nl)
         {
             if (strlen(nl->Name(i)) > 60)
             {
-                dmc_error(TRUE, "Name '%s' too long (>60) in unit %s@", nl->Name(i), UNIT_IDENT(unit));
+                dmc_error(TRUE, "Name '%s' too long (>60) in unit %s@%s", nl->Name(i), UNIT_IDENT(unit), g_zone.z_zone.name);
                 exit(1);
             }
             strcpy(buf, skip_spaces(nl->Name(i)));
@@ -927,15 +927,16 @@ void check_namelist(unit_data *unit, cNamelist *nl)
             {
                 dmc_error(TRUE,
                           "Reserved word 'self' used in start of "
-                          "name in %s@",
-                          UNIT_IDENT(unit));
+                          "name in %s@%s",
+                          UNIT_IDENT(unit),
+                          g_zone.z_zone.name);
             }
 
             len = strlen(nl->Name(i));
 
             if (nl->Name(i)[len - 1] == 's' && nl->Name(i)[len - 2] == '\'')
             {
-                dmc_error(TRUE, "%s@: name [%s] not allowed to end in 's", UNIT_IDENT(unit), nl->Name(i));
+                dmc_error(TRUE, "%s@%s: name [%s] not allowed to end in 's", UNIT_IDENT(unit), g_zone.z_zone.name, nl->Name(i));
             }
         }
 
@@ -953,9 +954,10 @@ void check_namelist(unit_data *unit, cNamelist *nl)
                     //
                     dmc_error(TRUE,
                               "Name order error (or matching names) "
-                              "for '%s' in %s@",
+                              "for '%s' in %s@%s",
                               nl->Name(i),
-                              UNIT_IDENT(unit));
+                              UNIT_IDENT(unit),
+                              g_zone.z_zone.name);
                 }
                 tmp.AppendName(nl->Name(i));
             }

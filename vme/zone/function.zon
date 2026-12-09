@@ -941,6 +941,8 @@ dilcopy ("obey@function()",self);
 :start:
 wait (SFB_CMD, activator==self);
 if (not(((command ("kill")) or
+(command ("hit")) or     /* master_servant@spells fights and rescues for the master */
+(command ("rescue")) or
 (command ("up")) or
 (command ("down")) or
 (command ("north")) or
@@ -5873,48 +5875,33 @@ item. */
 	 cc := ((u.cost *sellprofit)/100);                             /* Get item cost */
 	 items := u.symname;     /* Get symbolic name */
 	 sitem := items in itmsl;
-	    tm := transfermoney( pc, null,cc*nitem);
-         if ( tm )
+	 /* Only standard items come in numbers: check the stock before taking the money */
+	 if ( (sitem == 0) or (nitem > atoi( nitml.[sitem - 1] )) )
+	    act( acts.[6], A_SOMEONE, self, u, pc, TO_ALL );
+	 else if ( transfermoney( pc, null, cc*nitem ) )
 	 {
-	    if ( items in itmsl )              /* Check if standard item */
+	    nitml.[sitem - 1] := itoa(atoi( nitml.[sitem - 1] ) - nitem);
+	    temp_nitem:=nitem;
+	    while( temp_nitem > 0 )      /* Load and link all items */
 	    {
-	       if ( nitem <= atoi( nitml.[sitem - 1] ) )
-	       {
-	 	  nitml.[sitem - 1] := itoa(atoi( nitml.[sitem - 1] ) - nitem);
-                  temp_nitem:=nitem;
-		  while( temp_nitem > 0 )      /* Load and link all items */
-		  {
-		     tu := load( items );
-		     tu.height := pc.height;
-		     link( tu, pc );
-		     temp_nitem := temp_nitem- 1;
-		  }
-                  tmps := moneystring( (cc * nitem), FALSE );
-                  act( "$1n says, 'Those cost you $2t.'", A_SOMEONE, self,
-tmps, pc, TO_ALL );
-		  act( "$1n gives you " + itoa( nitem ) + " $2Ns.",
-		     A_SOMEONE, self, u, pc, TO_VICT );
-		  act( "$1n gives $3n some $2Ns.",
-		     A_SOMEONE, self, u, pc, TO_NOTVICT );
-		  if ( nitml.[sitem - 1] == "0" ) /* after the acts, which name it */
-	 	     destroy( u );
-               }
-	       else
-	       {
-
-		  if (transfermoney( null, pc, cc * nitem ) and FALSE)
-		     exec("grin",self);
-
-		  act( acts.[6], A_SOMEONE, self, u, pc, TO_ALL );
-	       }
+	       tu := load( items );
+	       tu.height := pc.height;
+	       link( tu, pc );
+	       temp_nitem := temp_nitem- 1;
 	    }
-	    else  /* Not standard item, can't buy multiple.. */
-	       act( acts.[6], A_SOMEONE, self, u, pc, TO_ALL );
-         }
+	    tmps := moneystring( (cc * nitem), FALSE );
+	    act( "$1n says, 'Those cost you $2t.'", A_SOMEONE, self, tmps, pc, TO_ALL );
+	    act( "$1n gives you " + itoa( nitem ) + " $2Ns.",
+	       A_SOMEONE, self, u, pc, TO_VICT );
+	    act( "$1n gives $3n some $2Ns.",
+	       A_SOMEONE, self, u, pc, TO_NOTVICT );
+	    if ( nitml.[sitem - 1] == "0" ) /* after the acts, which name it */
+	       destroy( u );
+	 }
 	 else
-         {
+	 {
 	    act( "You can't afford "+itoa(nitem)+" of those.", A_SOMEONE, self, u, pc, TO_VICT );
-         }
+	 }
       }
       else
       {
@@ -5948,63 +5935,37 @@ tmps, pc, TO_ALL );
          cc    := (u.cost * sellprofit) / 100;
 	 items := u.symname;
 	 sitem := items in itmsl;
-	    tm := transfermoney( pc, null, cc );
-
-         if ( tm ==TRUE)
+	 /* A standard item out of stock: check before taking the money */
+	 if ( (sitem != 0) and (atoi( nitml.[sitem - 1] ) <= 0) )
+	    act( acts.[0], A_SOMEONE, self, null, pc, TO_ALL );
+	 else if ( transfermoney( pc, null, cc ) )
 	 {
-
-	    if ( items in itmsl )
+	    if ( sitem != 0 )
 	    {
+	       nitml.[sitem-1] := itoa( atoi( nitml.[sitem-1] ) - 1 );
 
-	       mitem := length(itmsl);
-	       citem := 0;
+	       ext := "$price" in u.extra;
+	       tmps := ext.descr;
+	       act( "$1n says, 'That cost you $2t.'", A_SOMEONE, self, tmps, pc, TO_ALL );
 
-	       if ( atoi( nitml.[sitem - 1] ) > 0 )
-	       {
+	       if ( nitml.[sitem-1] == "0" )
+	          destroy( u );
 
-		  nitml.[sitem-1] := itoa( atoi( nitml.[sitem-1] ) - 1 );
-
-                  ext := "$price" in u.extra;
-
-                  tmps := ext.descr;
-
-                  act( "$1n says, 'That cost you $2t.'", A_SOMEONE, self,
-tmps, pc, TO_ALL );
-/*
-                  act( acts.[4], A_SOMEONE, self, u, pc, TO_ALL );
-*/
-
-                  if ( nitml.[sitem-1] == "0" )
-		     destroy( u );
-
-                  tu := load( items );
-		  tu.height := pc.height;
-		  link( tu, pc );
-	       }
-	       else
-           {
-		  act( acts.[0], A_SOMEONE, self, null, pc, TO_ALL );
-          }
+	       tu := load( items );
+	       tu.height := pc.height;
+	       link( tu, pc );
 	    }
 	    else
 	    {
-
-               tmps := moneystring( cc, FALSE );
-               act( "$1n says, 'That cost you $2t.'", A_SOMEONE, self, tmps,
-pc, TO_ALL );
-/*
-               act( acts.[4], A_SOMEONE, self, u, pc, TO_ALL );
-*/
+	       tmps := moneystring( cc, FALSE );
+	       act( "$1n says, 'That cost you $2t.'", A_SOMEONE, self, tmps, pc, TO_ALL );
 	       subextra( u.extra, "$price" );
 	       substring( cisl, u.nameidx+"@"+u.zoneidx );
 	       link( u, pc );
 	    }
 	 }
-         else
-         {
-
+	 else
 	    act( acts.[3], A_SOMEONE, self, u, pc, TO_ALL );
-         }
       }
       else
       {
@@ -6120,7 +6081,6 @@ external
 var
    i:integer;
    ln:integer;
-   def_acts:stringlist;
 
    temp_nitem : integer;    /* added to fix a bug with act */
    sitem	    : integer;    /* Selected item */
@@ -6177,43 +6137,18 @@ var
    il2 : intlist;
 code
 {
-   /*whistler changedthis block to get rid of errors in log.*/
-   def_acts:={"$1n says, 'I've got no such item!'" ,
-   "$1n says, '$3n, you haven't even got it!'" ,
-   "$1n says, 'I don't trade with things such as $2n.'",
-   "$1n says, '$3n, you can't afford $2n.'" ,
-   "$1n says, 'Here is $2n.'" ,
-   "$1n says, 'Thank you for $2n.'" ,
-   "$1n says, 'I don't seem to have that many $2Ns in my stock.'" ,
-   "$1n says, '$3n, I have no use for $2n.'" ,
-   "$1n says, 'It looks like I don't have enough cash for it.'" };
-
-   ln:=length (custom_acts);
-   i:=0;
-   while (i<ln)
+   // The old lists: 0-5 as shopkeepernew's, 6 not that many in stock, 7 closed, 8 no use, 9 the shop
+   // can't afford it; one of 9 is in shopkeepernew's order already. The closed message goes, as
+   // opening times aren't kept here. shopkeepernew puts its own for those missing or "".
+   ln := length(custom_acts);
+   i := 0;
+   while (i < ln)
    {
-      if (i != 6) /* Skip closed message */
-      {
-         if ( length( custom_acts.[i] ) > 0 )
-            insert(acts, i,custom_acts.[i] );
-         else
-            insert(acts, i, def_acts.[i]);
-      }
-
-      i:=i+1;
+      if ((i != 7) or (ln == 9))
+         insert(acts, length(acts), custom_acts.[i]);
+      i := i + 1;
    }
 
-   ln:=length(def_acts);
-   while (i<ln)
-   {
-      if (i != 6) /* Skip closed message */
-      {
-         insert(acts, i, def_acts.[i]);
-      }
-      i:=i+1;
-   }
-
-   /*end of changed block by whistler*/
 
    types := getwords(itemtype);
    i := 0;
@@ -7826,8 +7761,9 @@ Function:    scramble
 Description: Scramble a rooms exits to make a ever changing maze.
 
 Arguments:
-   a_exit  =  string of exits to scramble
-	           valid are:   north  south  west  east  up  down
+   a_exit  =  string of exits to scramble, the directions as whole words:
+	           north east south west up down northeast northwest southeast southwest
+	           Typing one of them takes you through one of them that leads somewhere.
 Example:
 
 dilcopy scramble@function ("north east south west");
@@ -7836,35 +7772,19 @@ dilcopy scramble@function ("north east south west");
 dilbegin scramble(a_exit : string);
 var
   dir : integer;
-  pc : unitptr;
-  fol_pc : unitptr;
-  dir_string : string;
-  leave_string :string;
+  i : integer;
+  dirs : stringlist;
+  leader : string;   // the last one sent through an exit, and the exit drawn
+  ldir : integer;
+  ok : stringlist;
+  words : stringlist;
 code
 {
    heartbeat := 3;
-   if ("north" in a_exit)
-     interrupt(SFB_CMD,( (command("north")) and
-			(activator.type == UNIT_ST_PC) and
-			(activator.level < IMMORTAL_LEVEL) ), scramble);
-   if ("south" in a_exit)
-     interrupt(SFB_CMD,( (command("south")) and
-			(activator.type == UNIT_ST_PC) and
-			(activator.level < IMMORTAL_LEVEL) ), scramble);
-   if ("east" in a_exit)
-     interrupt(SFB_CMD,( (command("east")) and
-			(activator.type == UNIT_ST_PC) and
-			(activator.level < IMMORTAL_LEVEL) ), scramble);
-   if ("west" in a_exit)
-     interrupt(SFB_CMD,( (command("west")) and
-			(activator.type == UNIT_ST_PC) and
-			(activator.level < IMMORTAL_LEVEL) ), scramble);
-   if ("up" in a_exit)
-     interrupt(SFB_CMD,( (command("up")) and
-			(activator.type == UNIT_ST_PC) and
-			(activator.level < IMMORTAL_LEVEL) ), scramble);
-   if ("down" in a_exit)
-     interrupt(SFB_CMD,( (command("down")) and
+   // by exit number, NORTH to SOUTHWEST
+   dirs := {"north", "east", "south", "west", "up", "down", "northeast", "northwest", "southeast", "southwest"};
+   words := getwords(a_exit);  // whole words: "northwest" isn't "north"
+   interrupt(SFB_CMD,( (cmdstr in words) and
 			(activator.type == UNIT_ST_PC) and
 			(activator.level < IMMORTAL_LEVEL) ), scramble);
 
@@ -7881,73 +7801,43 @@ code
    goto start;
 
    :sorry:
+   block;
    act("Sorry you can't do that here!",
-       A_SOMEONE, pc, null, null, TO_CHAR);
+       A_SOMEONE, activator, null, null, TO_CHAR);
    goto start;
 
 
    :scramble:
 
-   pc := activator;
-   secure(pc, start);
+   // A follower (dilfollow@basemove) walks after its leader through the exit drawn for the leader
+   i := cmdstr in dirs;
+   if ((activator.master != null) and (activator.master.name == leader) and (i - 1 == ldir) and
+       (self.exit_to[ldir] == activator.master.outside))
+      goto start;
+
+   // Draw among the exits in a_exit that lead somewhere; with none, the ordinary move
+   ok := null;
+   i := 0;
+   while (i < 10)
+   {
+      if ((dirs.[i] in words) and (self.exit_to[i] != null))
+         addstring(ok, dirs.[i]);
+      i := i + 1;
+   }
+   if (length(ok) == 0)
+      goto start;
+
    block;
 
-   :get_dir:
-   dir := rnd(0,5);
+   dir := (ok.[rnd(0, length(ok) - 1)] in dirs) - 1;
 
-   if (self.exit_to[dir] == null) goto get_dir;
-
-   if (command("north")) {
-      dir_string := "north";
-      leave_string := "south";
-   }
-
-   if (command("south")) {
-      dir_string := "south";
-      leave_string := "north";
-   }
-
-   if (command("east")) {
-      dir_string := "east";
-      leave_string := "west";
-   }
-
-   if (command("west")) {
-      dir_string := "west";
-      leave_string := "east";
-   }
-
-   if (command("up")) {
-      dir_string := "up";
-      leave_string := "below";
-   }
-
-   if (command("down")) {
-      dir_string := "down";
-      leave_string := "above";
-   }
-
-   foreach( UNIT_ST_PC|UNIT_ST_NPC, fol_pc )
-   {
-      if ( (fol_pc.master == pc) and (fol_pc != pc) and
-	 (fol_pc.position==POSITION_STANDING))
-      {
-	 act("You follow $2n " + dir_string + ".",
-	     A_SOMEONE, fol_pc, pc, null, TO_CHAR);
-	 if (fol_pc.minv < pc.level) {
-	    act("$2n arrives from the " + leave_string + ".",
-		A_SOMEONE, pc, fol_pc, null, TO_CHAR);
-	 }
-	 link(fol_pc, self.exit_to[dir]);
-	 exec("look", fol_pc);
-      } else if (fol_pc != pc) {
-	 act("$2n leaves " + dir_string + ".",
-	     A_SOMEONE, fol_pc, pc, null, TO_CHAR);
-      }
-
-   }
-   link(pc, self.exit_to[dir]);
-   exec("look", pc);
+   // An ordinary move through the exit drawn, as if typed: the server checks the position,
+   // endurance and mount, takes the followers along and tells both rooms. That command doesn't
+   // come back here, as this program is the one running.
+   leader := activator.name;
+   ldir := dir;
+   exec(dirs.[dir], activator);
+   goto start;
 }
 dilend
 
@@ -8368,6 +8258,12 @@ code
 
    if (("add" in words.[0]) and (words.[1] !=""))
    {
+      // ($channels, $agent: the info extras' own names, which other programs test for)
+      if (left(words.[1], 1) == "$")
+      {
+         sendtext("A channel's name can't start with $.<br/>", self);
+         goto start;
+      }
       if ( words.[1] in slActive )
       {
          act("Channel "+words.[1] + " is already active!", A_SOMEONE, self, null, null, TO_CHAR);

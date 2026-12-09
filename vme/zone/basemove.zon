@@ -451,40 +451,17 @@ dilend
 
 
 
+// What walking from or to a room of this sector costs: SECT_MOVEMENT_LOSS (vme.h), the same
+// list the server charges the walk from
 dilbegin integer movementloss (sector:integer);
+var
+   il : intlist;
 code
 {
-
-if (sector==SECT_INSIDE)
-	return (1);
-else if (sector==SECT_CITY)
-	return (1);
-else if (sector==SECT_FIELD)
-	return (2);
-else if (sector==SECT_FOREST)
-	return (3);
-else if (sector==SECT_HILLS)
-	return (4);
-else if (sector==SECT_MOUNTAIN)
-	return (6);
-else if (sector==SECT_DESERT)
-	return (8);
-else if (sector==SECT_SWAMP)
-	return (8);
-else if (sector==SECT_WATER_SWIM)
-	return (4);
-else if (sector==SECT_WATER_SAIL)
-	return (50);
-else if (sector==SECT_UNDER_WATER)
-	return (8);
-else if (sector==SECT_SNOW)
-	return (8);
-else if (sector==SECT_SLUSH)
-	return (6);
-else if (sector==SECT_ICE)
-	return (10);
-else
-	return (1);
+   il := SECT_MOVEMENT_LOSS;
+   if ((sector >= SECT_INSIDE) and (sector <= SECT_ICE))
+      return (il.[sector]);
+   return (1);
 }
 dilend
 
@@ -2613,11 +2590,29 @@ code
       return;
    }
 
-   /* cant drag people unless they are unconcious */
-   if (((item.type == UNIT_ST_PC) or (item.type == UNIT_ST_NPC)) and (item.position > POSITION_SLEEPING))
+   /* People: only those who can't wake (stunned, incapacitated or dying). A sleeper is woken
+      by the grab, as wake would (do_wake@commands), and isn't dragged. */
+   if ((item.type == UNIT_ST_PC) or (item.type == UNIT_ST_NPC))
    {
-      act("Maybe $2e would object to that?", A_ALWAYS, self, item, null, TO_CHAR);
-      return;
+      if (item == self)
+      {
+         act("You cannot drag yourself, silly.", A_ALWAYS, self, null, null, TO_CHAR);
+         return;
+      }
+      if (item.position > POSITION_SLEEPING)
+      {
+         act("Maybe $2e would object to that?", A_ALWAYS, self, item, null, TO_CHAR);
+         return;
+      }
+      if (item.position == POSITION_SLEEPING)
+      {
+         item.position := POSITION_RESTING;
+         act("You grab $3n to drag $3m away, and $3e wakes up.", A_SOMEONE, self, null, item, TO_CHAR);
+         act("$3n is awakened by $1n.", A_SOMEONE, self, null, item, TO_NOTVICT);
+         act("$1n grabs you, and you wake up.", A_SOMEONE, self, null, item, TO_VICT);
+         send_done("wake", item, null, self, 0, "", null, CMD_AUTO_NONE);
+         return;
+      }
    }
 
    /* or rooms :P */
@@ -2628,9 +2623,10 @@ code
    }
 
 
-   /* Also, needs to be manipulate take in order to drag it, or marked draggable (heavy
+   /* A thing needs to be manipulate take in order to drag it, or marked draggable (heavy
       furniture: whatever rules it has, its own DIL checks them before this runs) */
-   if ((not isset(item.manipulate, MANIPULATE_TAKE)) and (not (DRAGGABLE in item.extra)))
+   if ((item.type == UNIT_ST_OBJ) and (not isset(item.manipulate, MANIPULATE_TAKE)) and
+       (not (DRAGGABLE in item.extra)))
    {
       act("You cannot move $2n.", A_ALWAYS, self, item, null, TO_CHAR);
       return;
@@ -2684,7 +2680,7 @@ code
 
    act("$1n is dragged away by $3n.", A_SOMEONE, item, null, self, TO_NOTVICT);
    link(item, self.outside);
-   act("You drag it along.", A_ALWAYS, self, null, null, TO_CHAR);
+   act("You drag $3n along.", A_ALWAYS, self, null, item, TO_CHAR);
    act("$1n is dragged along by $3n.", A_SOMEONE, item, null, self, TO_NOTVICT);
 
    if (self.level < IMMORTAL_LEVEL)
